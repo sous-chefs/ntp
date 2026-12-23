@@ -5,6 +5,13 @@ This file is used to list changes made in each version of the ntp cookbook.
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [7.1.0](https://github.com/sous-chefs/ntp/compare/v7.0.2...v7.1.0) (2026-12-23)
+
+
+### Features
+
+* manage NTP associations, statistics and daemon lifecycle ([#296](https://github.com/sous-chefs/ntp/issues/296)) ([32e0337](https://github.com/sous-chefs/ntp/commit/32e033726df5c8d11abd52e64513cd82e9dad22e))
+
 ## [7.0.2](https://github.com/sous-chefs/ntp/compare/v7.0.1...v7.0.2) (2026-12-21)
 
 
