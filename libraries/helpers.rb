@@ -98,7 +98,7 @@ module NtpCookbook
     def resolved_listen_addresses(listen, listen_network)
       return Array(listen).compact unless listen.nil?
       return [] if listen_network.nil?
-      return [node['ipaddress']] if listen_network == 'primary' && node['ipaddress']
+      return [node['ipaddress'] || node['ip6address']].compact if listen_network == 'primary'
 
       network = IPAddr.new(listen_network)
 
@@ -127,7 +127,14 @@ module NtpCookbook
     end
 
     def config_hash(new_resource)
-      tinker = new_resource.tinker.dup
+      tinker = new_resource.tinker.transform_keys(&:to_sym)
+      tos = new_resource.tos.transform_keys(&:to_sym)
+      association = { use_iburst: true, use_burst: false, minpoll: 6, maxpoll: 10 }
+      %i(minsane maxclock).each do |key|
+        next unless tos.key?(key)
+        raise Chef::Exceptions::ValidationFailed, "#{key} must be a positive integer" unless tos[key].is_a?(Integer) && tos[key].positive?
+      end
+
       if node['virtualization'] &&
          node['virtualization']['role'] == 'guest' &&
          new_resource.disable_tinker_panic_on_virtualization_guest
@@ -141,20 +148,23 @@ module NtpCookbook
         logfile: new_resource.logfile,
         logconfig: new_resource.logconfig,
         statistics: new_resource.statistics,
+        stats_types: Array(new_resource.stats_types).uniq,
+        stats_period: new_resource.stats_period,
         ignore: Array(new_resource.ignore).compact,
         listen: resolved_listen_addresses(new_resource.listen, new_resource.listen_network),
-        peers: new_resource.peers.sort,
-        servers: (effective_servers(new_resource) - new_resource.peers).sort,
-        pools: new_resource.pools.sort,
+        peers: new_resource.peers.uniq.sort,
+        servers: (effective_servers(new_resource) - new_resource.peers).uniq.sort,
+        pools: new_resource.pools.uniq.sort,
         restrict_default: new_resource.restrict_default,
         restrictions: new_resource.restrictions,
         monitor: new_resource.monitor,
-        localhost_noquery: new_resource.localhost.fetch(:noquery),
-        orphan: new_resource.orphan,
-        peer: new_resource.peer,
-        server: new_resource.server,
+        localhost_noquery: new_resource.localhost.transform_keys(&:to_sym).fetch(:noquery, false),
+        orphan: { enabled: false, stratum: 5 }.merge(new_resource.orphan.transform_keys(&:to_sym)),
+        peer: association.merge(new_resource.peer.transform_keys(&:to_sym)),
+        server: association.merge(new_resource.server.transform_keys(&:to_sym)),
         tinker: tinker,
-        tos_maxdist: new_resource.tos.fetch(:maxdist),
+        tos_maxdist: tos.fetch(:maxdist, 1),
+        selection: tos.slice(:minsane, :maxclock),
         keys: new_resource.keys,
         trustedkey: new_resource.trustedkey,
         requestkey: new_resource.requestkey,

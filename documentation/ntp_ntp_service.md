@@ -80,3 +80,32 @@ ntp_service 'default' do
   restrict_default 'kod nomodify nopeer noquery'
 end
 ```
+
+### Instance controls
+
+Pin the daemon with `package_version` or omit it for the distribution default.
+Use `config_mode` to override `0644`. The `:enable` and `:disable` actions change
+boot policy without starting or stopping the daemon. Set `preserve_data true`
+on deletion to keep the state and statistics directories.
+
+String and symbol keys work in tuning hashes. Partial server and peer hashes
+inherit the usual poll limits and burst settings. Duplicate sources within
+each list are removed. A primary listener falls back to the primary IPv6 address
+on IPv6-only systems. DSCP values must be between 0 and 63.
+
+```ruby
+ntp_service 'office' do
+  servers %w(time1.example.org time2.example.org)
+  server prefer: 'time1.example.org'
+  stats_types %w(loopstats peerstats)
+  stats_period 'week'
+  tos minsane: 2, maxclock: 8
+  orphan enabled: true
+end
+```
+
+Statistics types include loopstats, peerstats, clockstats, sysstats and rawstats.
+Files can rotate by hour, day (default), week, month or year. Use positive
+integers for the minimum number of candidates (`minsane`) and maximum number
+of retained preemptible associations (`maxclock`). Orphan mode defaults to
+stratum 5 when enabled without an explicit stratum.

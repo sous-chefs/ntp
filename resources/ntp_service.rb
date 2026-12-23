@@ -7,6 +7,13 @@ default_action :create
 include NtpCookbook::Helpers
 
 property :instance_name, String, name_property: true
+property :package_version, String
+property :config_mode, String, default: '0644', regex: /\A0[0-7]{3}\z/
+property :preserve_data, [true, false], default: false
+property :stats_types, Array, default: %w(loopstats peerstats clockstats), callbacks: {
+  'must select at least one supported statistics type' => proc { |v| !v.empty? && (v - %w(loopstats peerstats clockstats sysstats rawstats)).empty? },
+}
+property :stats_period, String, default: 'day', equal_to: %w(hour day week month year)
 property :package_name, String, default: lazy { default_package_name }, desired_state: false
 property :sync_package_name, [String, nil], default: lazy { default_sync_package_name }, desired_state: false
 property :service_name, String, default: lazy { default_service_name }, desired_state: false
@@ -45,7 +52,7 @@ property :logconfig, [String, nil], default: 'all'
 property :keys, [String, nil]
 property :trustedkey, [String, nil]
 property :requestkey, [String, nil]
-property :dscp, [Integer, nil], default: nil
+property :dscp, [Integer, nil], default: nil, callbacks: { 'must be a 6-bit value' => proc { |n| n.nil? || (0..63).cover?(n) } }
 
 action_class do
   include NtpCookbook::Helpers
@@ -55,6 +62,7 @@ action :create do
   assert_supported_platform!
 
   package new_resource.package_name do
+    version new_resource.package_version if new_resource.package_version
     action :install
   end
 
@@ -79,8 +87,8 @@ action :create do
     source 'ntp.conf.erb'
     owner new_resource.config_owner
     group new_resource.config_group
-    mode '0644'
-    variables(ntp_config: lazy { config_hash(new_resource) })
+    mode new_resource.config_mode
+    variables(ntp_config: config_hash(new_resource))
     notifies :restart, "service[#{new_resource.service_name}]", :immediately if new_resource.conf_restart_immediate
     notifies :restart, "service[#{new_resource.service_name}]" unless new_resource.conf_restart_immediate
   end
@@ -105,6 +113,14 @@ action :create do
   service new_resource.service_name do
     supports status: true, restart: true
     action %i(enable start)
+  end
+end
+
+%i(enable disable).each do |operation|
+  action operation do
+    service new_resource.service_name do
+      action operation
+    end
   end
 end
 
@@ -137,14 +153,13 @@ action :delete do
     action :delete
   end
 
-  directory new_resource.statsdir do
-    recursive true
-    action :delete
-  end
-
-  directory new_resource.varlibdir do
-    recursive true
-    action :delete
+  unless new_resource.preserve_data
+    [new_resource.statsdir, new_resource.varlibdir].uniq.each do |path|
+      directory path do
+        recursive true
+        action :delete
+      end
+    end
   end
 
   unless new_resource.sync_package_name.nil?

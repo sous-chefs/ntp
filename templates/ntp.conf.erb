@@ -4,15 +4,18 @@ tinker <%= cfg[:tinker].flatten.join(' ') %>
 statsdir <%= cfg[:statsdir] %>
 leapfile <%= cfg[:leapfile] %>
 tos maxdist <%= cfg[:tos_maxdist] %>
+<% cfg[:selection].each do |key, value| -%>
+tos <%= key %> <%= value %>
+<% end -%>
 driftfile <%= cfg[:driftfile] %>
 <% if cfg[:logfile] -%>
 logfile <%= cfg[:logfile] %>
 <% end -%>
 <% if cfg[:statistics] -%>
-statistics loopstats peerstats clockstats
-filegen loopstats file loopstats type day enable
-filegen peerstats file peerstats type day enable
-filegen clockstats file clockstats type day enable
+statistics <%= cfg[:stats_types].join(' ') %>
+<% cfg[:stats_types].each do |type| -%>
+filegen <%= type %> file <%= type %> type <%= cfg[:stats_period] %> enable
+<% end -%>
 <% end -%>
 <% cfg[:ignore].each do |ignore| -%>
 interface ignore <%= ignore %>
