@@ -77,6 +77,12 @@ describe NtpCookbook::Helpers do
       end
     end
 
+    it 'uses a primary v6 address when no v4 address exists' do
+      node.automatic['ipaddress'] = nil
+      node.automatic['ip6address'] = '2001:db8::1'
+      expect(helper_class.new(node).resolved_listen_addresses(nil, 'primary')).to eq(['2001:db8::1'])
+    end
+
     it 'returns the node ip for the primary network' do
       expect(helper_class.new(node).resolved_listen_addresses(nil, 'primary')).to eq(['192.0.2.20'])
     end

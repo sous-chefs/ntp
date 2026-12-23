@@ -17,6 +17,9 @@ control 'ntp-default-config-01' do
 
   describe file(ntp_config_path) do
     it { should exist }
+    its('content') { should include 'filegen loopstats file loopstats type week enable' }
+    its('content') { should include 'tos minsane 2' }
+    its('content') { should include 'tos maxclock 8' }
     its('owner') { should eq 'root' }
     its('group') { should eq 'root' }
     its('content') { should match(/server 0\.pool\.ntp\.org iburst minpoll 6 maxpoll 10/) }
